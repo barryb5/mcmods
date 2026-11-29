@@ -27,6 +27,26 @@ loom {
 			sourceSet sourceSets.client
 		}
 	}
+
+	runs {
+		clientKira {
+			client()
+			configName = "Minecraft Client (Kira)"
+			runDir "run/kira"
+			programArgs "--username", "Kira"
+			programArgs "--quickPlayMultiplayer", "localhost:25565"
+			ideConfigGenerated true
+		}
+
+		clientRyuzaki {
+			client()
+			configName = "Minecraft Client (Ryuzaki)"
+			runDir "run/ryuzaki"
+			programArgs "--username", "Ryuzaki"
+			programArgs "--quickPlayMultiplayer", "localhost:25565"
+			ideConfigGenerated true
+		}
+	}
 }
 
 dependencies {

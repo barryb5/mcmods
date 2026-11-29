@@ -21,6 +21,7 @@ import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
@@ -38,15 +39,22 @@ import java.util.regex.Pattern;
 
 public class DeathNote implements ModInitializer {
 	public static final String MOD_ID = "deathnote";
-	public static final GameRule<Integer> EXECUTION_EXPIRY = GameRuleBuilder.forInteger(60).range(1, 3600).category(GameRuleCategory.PLAYER).buildAndRegister(id("teleport_interval"));
+	public static final GameRule<Integer> EXECUTION_EXPIRY = GameRuleBuilder.forInteger(60).range(1, 3600).category(GameRuleCategory.PLAYER).buildAndRegister(id("execution_expiry"));
 
 	public static Set<Execution> executions = new HashSet<>();
-	private static final Pattern ENTRY = Pattern.compile(
-			"^\\s*(?<name>\\p{L}[\\p{L}'-]*\\s+\\p{L}[\\p{L}'-]*)" +  // two-word name
-					"\\s+(?<method>\\p{L}+)" +                                 // method keyword
-					"\\s+(?<delay>\\d{1,9})" +                                 // delay amount (max 9 digits, so parseInt is safe)
-					"\\s*(?<unit>[a-z]+)?\\s*$",                               // unit, optional
+
+	private static final String TAIL =
+			"\\s+(?<method>\\p{L}+)" +                                 // method keyword
+			"\\s+(?<delay>\\d{1,9})" +                                 // delay amount (max 9 digits, so parseInt is safe)
+			"\\s*(?<unit>[a-z]+)?\\s*$";                               // unit, optional
+
+	private static final Pattern MOB_ENTRY = Pattern.compile(
+			"^\\s*(?<name>\\p{L}[\\p{L}'-]*\\s+\\p{L}[\\p{L}'-]*)" + TAIL,
 			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+	private static final Pattern PLAYER_ENTRY = Pattern.compile(
+			"^\\s*(?<name>\\w{3,16})" + TAIL,
+			Pattern.CASE_INSENSITIVE);
 
 	// Logger
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
@@ -66,10 +74,6 @@ public class DeathNote implements ModInitializer {
 	}
 
 	public void onTick(MinecraftServer server) {
-		if (executions.isEmpty()) {
-			return;
-		}
-
 		List<Execution> due = executions.stream()
 				.filter(x -> !x.executed
 						&& x.executionTick <= server.getTickCount()
@@ -89,6 +93,9 @@ public class DeathNote implements ModInitializer {
 				}
 				String customName = e.getCustomName().getString().toLowerCase(Locale.ROOT);
 				for (Execution execution : due) {
+					if (execution.targetsPlayer) {
+						continue;
+					}
 					if (customName.equals(execution.target.toLowerCase(Locale.ROOT))) {
 						// Kill entity
 						if (execution.method == Method.BURNING) {
@@ -119,15 +126,54 @@ public class DeathNote implements ModInitializer {
 				}
 			}
 		}
+
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			ServerLevel playerLevel = player.level();
+			for (Execution execution : due) {
+				if (!execution.targetsPlayer || !player.getGameProfile().name().equalsIgnoreCase(execution.target)) {
+					continue;
+				}
+
+				if (execution.method == Method.BURNING) {
+					fireExecution(playerLevel, player);
+				} else if (execution.method == Method.LIGHTNING) {
+					lightningExecution(playerLevel, player);
+				} else if (execution.method == Method.EXPLOSION) {
+					explosionExecution(playerLevel, player);
+				} else if (execution.method == Method.DROWNING) {
+					drowningExecution(playerLevel, player);
+					execution.executed = true;
+				} else if (execution.method == Method.CRUSH) {
+					crushExecution(playerLevel, player);
+					execution.executed = true;
+				} else if (execution.method == Method.HEART_ATTACK) {
+					heartAttackExecution(playerLevel, player);
+				} else if (execution.method == Method.NUKE) {
+					nukeExecution(playerLevel, player);
+				} else {
+					player.kill(playerLevel);
+				}
+				if (!player.isAlive()) {
+					player.clearFire();
+					execution.executed = true;
+				}
+
+			}
+		}
 	}
 
 	public static void handleBookContent(MinecraftServer server, Stream<String> content) {
 		// Each element is a whole page, which may hold several lines.
 		content.forEach(page -> {
 			for (String line : page.split("\\R")) {
-				Matcher matcher = ENTRY.matcher(line);
+				boolean targetsPlayer = false;
+				Matcher matcher = MOB_ENTRY.matcher(line);
 				if (!matcher.matches()) {
-					continue;
+					matcher = PLAYER_ENTRY.matcher(line);
+					if (!matcher.matches()) {
+						continue;
+					}
+					targetsPlayer = true;
 				}
 
 				Method method = Method.matchDescriptions(matcher.group("method"));
@@ -137,9 +183,9 @@ public class DeathNote implements ModInitializer {
 
 				String target = matcher.group("name").trim().replaceAll("\\s+", " ");
 				int delay = getTicksFromDurationUnit(Integer.parseInt(matcher.group("delay")), matcher.group("unit"));
-				// Widen before adding: getTickCount() + delay can exceed int range on its own.
+
 				long deadline = (long) server.getTickCount() + delay;
-				executions.add(new Execution(target, method, (int) Math.min(deadline, Integer.MAX_VALUE)));
+				executions.add(new Execution(target, method, (int) Math.min(deadline, Integer.MAX_VALUE), targetsPlayer));
 
 			}
 		});
@@ -257,7 +303,7 @@ public class DeathNote implements ModInitializer {
 		} else if ("y".equals(unit)) {
 			ticksPerUnit = 20L * 60 * 60 * 24 * 365;
 		} else {
-			// "s", and anything unrecognised, defaults to seconds
+			// defaults to seconds
 			ticksPerUnit = 20L;
 		}
 

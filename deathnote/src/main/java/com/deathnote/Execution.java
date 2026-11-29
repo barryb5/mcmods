@@ -8,6 +8,7 @@ public class Execution {
     Method method;
     int executionTick;
     boolean executed;
+    boolean targetsPlayer;
 
     @Override
     public boolean equals(Object o) {
@@ -17,8 +18,7 @@ public class Execution {
         if (!(o instanceof Execution other)) {
             return false;
         }
-        // executionTick is deliberately excluded: re-writing the same name should not
-        // queue a second death just because the deadline moved.
+
         return method == other.method && target.equalsIgnoreCase(other.target);
     }
 
@@ -27,10 +27,11 @@ public class Execution {
         return Objects.hash(target.toLowerCase(Locale.ROOT), method);
     }
 
-    public Execution(String target, Method method, int executionTick) {
+    public Execution(String target, Method method, int executionTick, boolean targetsPlayer) {
         this.target = target;
         this.method = method;
         this.executionTick = executionTick;
+        this.targetsPlayer = targetsPlayer;
         this.executed = false;
     }
 
