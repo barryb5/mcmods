@@ -9,12 +9,13 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.WritableBookItem;
 import net.minecraft.world.item.component.WritableBookContent;
 
 import java.util.function.Function;
 
 public class ModItems {
-    public static final Item DEATH_NOTE = register("death_note", Item::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant().component(DataComponents.WRITABLE_BOOK_CONTENT, WritableBookContent.EMPTY));
+    public static final Item DEATH_NOTE = register("death_note", WritableBookItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant().component(DataComponents.WRITABLE_BOOK_CONTENT, WritableBookContent.EMPTY));
 
     private static <T extends Item> T register (String name, Function<Item.Properties, T> factory, Item.Properties properties) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, DeathNote.id(name));

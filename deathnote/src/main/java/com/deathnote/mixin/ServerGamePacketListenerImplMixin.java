@@ -1,5 +1,6 @@
 package com.deathnote.mixin;
 
+import com.deathnote.DeathNote;
 import com.deathnote.ModItems;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Mixin(ServerGamePacketListenerImpl.class)
 public class ServerGamePacketListenerImplMixin {
@@ -29,5 +31,12 @@ public class ServerGamePacketListenerImplMixin {
         }
 
         WritableBookContent content = stack.get(DataComponents.WRITABLE_BOOK_CONTENT);
+
+        if (content == null) {
+            return;
+        }
+
+        DeathNote.LOGGER.info("{}", content.getPages(player.isTextFilteringEnabled()).collect(Collectors.joining("\n")));
+        DeathNote.handleBookContent(player.level().getServer(), content.getPages(player.isTextFilteringEnabled()));
     }
 }
