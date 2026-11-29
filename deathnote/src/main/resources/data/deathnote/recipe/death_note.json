@@ -1,0 +1,5 @@
+{
+    "type": "minecraft:crafting_shapeless",
+    "ingredients": ["minecraft:writable_book", "minecraft:nether_star"],
+    "result": { "id": "deathnote:death_note" }
+}

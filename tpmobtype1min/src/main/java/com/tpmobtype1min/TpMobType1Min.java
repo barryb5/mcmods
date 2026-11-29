@@ -104,7 +104,6 @@ public class TpMobType1Min implements ModInitializer {
 		onAllMobsChange(server.getGameRules().get(ALL_MOBS), server);
 		onIntervalChange(server.getGameRules().get(TELEPORT_INTERVAL), server);
 
-		// Static state outlives a singleplayer world, start the next one fresh
 		cycleStartTick = -1;
 		current = null;
 		saved.clear();
