@@ -15,5 +15,6 @@ public class HuskUtilsClient implements ClientModInitializer {
 				Identifier.fromNamespaceAndPath("huskutils", "player_indicator"), new PlayerIndicatorHud());
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
 				Identifier.fromNamespaceAndPath("huskutils", "mob_indicator"), new MobIndicatorHud());
+		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, SwingRangeCrosshair::new);
 	}
 }

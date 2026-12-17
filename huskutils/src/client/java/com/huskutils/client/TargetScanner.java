@@ -7,13 +7,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.player.Player;
 
 public class TargetScanner {
     public static final float PLAYER_RANGE = 100.f;
     public static final float MOB_RANGE = 25.f;
+    public static final float SWING_SCAN_RANGE = 10.f;
+
+    public static LivingEntity swingTarget;
 
     public static final List<AbstractClientPlayer> nearbyPlayers = new ArrayList<>();
     public static final List<LivingEntity> nearbyHostiles = new ArrayList<>();
@@ -21,6 +26,8 @@ public class TargetScanner {
     public static void tick(Minecraft client) {
         nearbyPlayers.clear();
         nearbyHostiles.clear();
+        swingTarget = null;
+
         if (client.player == null || client.level == null) {
             return;
         }
@@ -42,6 +49,22 @@ public class TargetScanner {
 
             if (client.player.distanceTo(mob) <= MOB_RANGE) {
                 nearbyHostiles.add(mob);
+            }
+        }
+
+        if (SwingRangeCrosshair.isMeleeWeapon(client.player.getMainHandItem())) {
+            float shortestDist = SWING_SCAN_RANGE;
+            for (Entity entity : client.level.entitiesForRendering()) {
+                if (!(entity instanceof Mob || entity instanceof Player) || entity == client.player
+                        || entity.isSpectator() || !entity.isAlive()) {
+                    continue;
+                }
+
+                float dist = client.player.distanceTo(entity);
+                if (dist <= shortestDist && client.player.hasLineOfSight(entity)) {
+                    shortestDist = dist;
+                    swingTarget = (LivingEntity) entity;
+                }
             }
         }
     }
