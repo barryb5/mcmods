@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "huskutils",
+	"version": "${version}",
+	"name": "Husk Utils",
+	"description": "Husk Utils mod.",
+	"authors": [
+		"barry"
+	],
+	"license": "All-Rights-Reserved",
+	"icon": "assets/huskutils/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.huskutils.client.HuskUtilsClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
