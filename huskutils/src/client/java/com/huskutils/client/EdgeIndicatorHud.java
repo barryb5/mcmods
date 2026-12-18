@@ -1,6 +1,7 @@
 package com.huskutils.client;
 
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,6 +15,7 @@ public abstract class EdgeIndicatorHud<T extends LivingEntity> implements HudEle
     private static final int EDGE_PAD = 8;
     private static final int BOTTOM_PAD = 64;
     private static final int CONTENT_GAP = 3;
+    private static final int OVERHEAD_TOP_ROOM = 40;
 
     private static final int TEXT_RGB = 0xFFFFFF;
     private static final int INVISIBLE_ALPHA = 0x90;
@@ -28,6 +30,10 @@ public abstract class EdgeIndicatorHud<T extends LivingEntity> implements HudEle
     protected abstract boolean hasIcon(T target);
 
     protected abstract void drawIcon(GuiGraphicsExtractor g, T target, int x, int y);
+
+    protected boolean showOverhead(T target) {
+        return false;
+    }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, DeltaTracker delta) {
@@ -44,6 +50,26 @@ public abstract class EdgeIndicatorHud<T extends LivingEntity> implements HudEle
             }
 
             Vec3 you = target.getPosition(pt);
+
+            if (showOverhead(target)) {
+                Vec3 head = you.add(0, target.getBbHeight() + .5, 0);
+                Camera camera = mc.gameRenderer.mainCamera();
+                boolean inFront = head.subtract(camera.position()).toVector3f().dot(camera.forwardVector()) > 0;
+                Vec3 ndc = mc.gameRenderer.projectPointToScreen(head);
+                int sx = (int) ((ndc.x + 1) / 2 * g.guiWidth());
+                int sy = (int) ((1 - ndc.y) / 2 * g.guiHeight());
+                boolean onScreen = inFront && sx > EDGE_PAD && sx < g.guiWidth() - EDGE_PAD
+                        && sy > OVERHEAD_TOP_ROOM && sy < g.guiHeight() - BOTTOM_PAD;
+
+                if (onScreen) {
+                    boolean invisible = target.isInvisible();
+                    int alpha = (invisible ? INVISIBLE_ALPHA : 0xFF) << 24;
+                    drawArrow(g, sx, sy, Math.PI, alpha | arrowRgb());
+                    drawContent(g, mc, target, me.distanceTo(you), sx, sy, 0, 1, invisible, alpha | TEXT_RGB);
+                    continue;
+                }
+            }
+
             float targetYaw = (float) Math.toDegrees(Math.atan2(you.z - me.z, you.x - me.x)) - 90.f;
             double rad = Math.toRadians(Mth.wrapDegrees(targetYaw - mc.player.getYRot(pt)));
             double dirX = Math.sin(rad);
