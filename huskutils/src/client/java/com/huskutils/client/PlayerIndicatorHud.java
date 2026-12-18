@@ -12,7 +12,7 @@ public class PlayerIndicatorHud extends EdgeIndicatorHud<AbstractClientPlayer> {
 
     @Override
     protected int arrowRgb() {
-        return 0xADD8E6;
+        return 0x000080;
     }
 
     @Override

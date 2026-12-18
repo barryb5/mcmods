@@ -20,6 +20,7 @@ import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -35,11 +36,14 @@ public class TrajectoryRenderer {
     private static final int BLOCK_HIT_COLOR = 0xFFFFFF55;
     private static final int ENTITY_HIT_COLOR = 0xFFFF5555;
 
+    public static Entity glowTarget;
+
     private enum Landing { NONE, BLOCK, ENTITY }
 
-    private record Trajectory(List<Vec3> points, Landing landing) {}
+    private record Trajectory(List<Vec3> points, Landing landing, Entity target) {}
 
     public static void draw(LevelExtractionContext context) {
+        glowTarget = null;
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
             return;
@@ -51,6 +55,7 @@ public class TrajectoryRenderer {
         }
 
         Trajectory trajectory = simulate(player, speed, context.deltaTracker().getGameTimeDeltaPartialTick(true));
+        glowTarget = trajectory.target();
         List<Vec3> points = trajectory.points();
         for (int i = 1; i < points.size(); ++i) {
             Gizmos.line(points.get(i - 1), points.get(i), LINE_COLOR, 2.0f);
@@ -98,32 +103,32 @@ public class TrajectoryRenderer {
                 next = blockHit.getLocation();
             }
 
-            Vec3 entityHit = clipEntities(player, pos, next);
+            EntityHitResult entityHit = clipEntities(player, pos, next);
             if (entityHit != null) {
-                points.add(entityHit);
-                return new Trajectory(points, Landing.ENTITY);
+                points.add(entityHit.getLocation());
+                return new Trajectory(points, Landing.ENTITY, entityHit.getEntity());
             }
 
             points.add(next);
             if (hitBlock) {
-                return new Trajectory(points, Landing.BLOCK);
+                return new Trajectory(points, Landing.BLOCK, null);
             }
 
             pos = next;
             boolean inWater = player.level().getFluidState(BlockPos.containing(pos)).is(FluidTags.WATER);
             velocity = velocity.scale(inWater ? WATER_DRAG : AIR_DRAG).subtract(0, GRAVITY, 0);
         }
-        return new Trajectory(points, Landing.NONE);
+        return new Trajectory(points, Landing.NONE, null);
     }
 
-    private static Vec3 clipEntities(LocalPlayer player, Vec3 from, Vec3 to) {
+    private static EntityHitResult clipEntities(LocalPlayer player, Vec3 from, Vec3 to) {
         AABB area = new AABB(from, to).inflate(1.0);
-        Vec3 closest = null;
+        EntityHitResult closest = null;
         for (Entity entity : player.level().getEntities(player, area,
                 e -> e instanceof LivingEntity && e.isPickable() && !e.isSpectator())) {
-            Vec3 hit = entity.getBoundingBox().inflate(0.3).clip(from, to).orElse(null);
-            if (hit != null && (closest == null || from.distanceToSqr(hit) < from.distanceToSqr(closest))) {
-                closest = hit;
+            Vec3 hit = entity.getBoundingBox().inflate(0.05).clip(from, to).orElse(null);
+            if (hit != null && (closest == null || from.distanceToSqr(hit) < from.distanceToSqr(closest.getLocation()))) {
+                closest = new EntityHitResult(entity, hit);
             }
         }
         return closest;

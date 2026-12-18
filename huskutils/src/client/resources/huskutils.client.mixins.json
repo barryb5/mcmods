@@ -1,0 +1,12 @@
+{
+    "required": true,
+    "package": "com.huskutils.client.mixin",
+    "compatibilityLevel": "JAVA_25",
+    "client": [
+        "GlowEntityMixin",
+        "GlowMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}
