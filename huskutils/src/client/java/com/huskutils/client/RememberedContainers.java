@@ -49,7 +49,8 @@ public class RememberedContainers {
     private static final long OPEN_WINDOW_MS = 1500;
     private static final double DRAW_RANGE = 128.0;
     private static final double FORGET_REACH = 8.0;
-    private static final int COLOR = 0xFF55FFFF;
+    /** Containers opened this raid are drawn in this colour instead of their tier colour. */
+    static final int COLOR = 0xFF55FFFF;
 
     private record Saved(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, boolean block) {
         static Saved of(AABB box, boolean block) {
@@ -68,12 +69,19 @@ public class RememberedContainers {
     private static Saved pending;
     private static long pendingTime;
 
+    // What was last right-clicked, for logging which blocks/entities open container screens.
+    private static String lastUsed;
+    private static long lastUsedTime;
+
     public static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
         if (level.isClientSide()) {
             BlockPos pos = hit.getBlockPos();
             BlockEntity be = level.getBlockEntity(pos);
             boolean alreadyShown = be != null && (ContainerOutlines.isContainer(be) || be instanceof EnderChestBlockEntity);
             setPending(alreadyShown ? null : Saved.of(new AABB(pos), true));
+            lastUsed = "block " + level.getBlockState(pos) + " at " + pos.toShortString()
+                    + " blockEntity=" + (be == null ? "none" : be.getType() + " (" + be.getClass().getSimpleName() + ")");
+            lastUsedTime = pendingTime;
         }
         return InteractionResult.PASS;
     }
@@ -81,8 +89,31 @@ public class RememberedContainers {
     public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, EntityHitResult hit) {
         if (level.isClientSide()) {
             setPending(Saved.of(entity.getBoundingBox(), false));
+            lastUsed = "entity " + entity.getType() + " (" + entity.getClass().getSimpleName() + ")"
+                    + " name=\"" + entity.getName().getString() + "\""
+                    + (entity.hasCustomName() ? " customName=\"" + entity.getCustomName().getString() + "\"" : "")
+                    + " vehicle=" + (entity.getVehicle() == null ? "none" : entity.getVehicle().getType())
+                    + " passengers=" + entity.getPassengers().stream().map(p -> p.getType().toString()).toList()
+                    + " at " + entity.blockPosition().toShortString();
+            lastUsedTime = pendingTime;
         }
         return InteractionResult.PASS;
+    }
+
+    private static void logOpened(Screen screen) {
+        if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> acs)) {
+            return;
+        }
+        String menuType;
+        try {
+            menuType = String.valueOf(acs.getMenu().getType());
+        } catch (UnsupportedOperationException e) {
+            menuType = "none";
+        }
+        boolean recent = lastUsed != null && System.currentTimeMillis() - lastUsedTime <= OPEN_WINDOW_MS;
+        LOGGER.info("[container-detect] screen={} menu={} title=\"{}\" slots={} from={}",
+                screen.getClass().getSimpleName(), menuType, screen.getTitle().getString(),
+                acs.getMenu().slots.size(), recent ? lastUsed : "unknown (no recent click)");
     }
 
     private static void setPending(Saved target) {
@@ -91,6 +122,7 @@ public class RememberedContainers {
     }
 
     public static void onScreenOpened(Minecraft mc, Screen screen, int width, int height) {
+        logOpened(screen);
         boolean container = screen instanceof ContainerScreen || screen instanceof ShulkerBoxScreen
                 || screen instanceof HopperScreen || screen instanceof DispenserScreen;
         if (!container || pending == null || mc.level == null
@@ -107,9 +139,21 @@ public class RememberedContainers {
         pending = null;
     }
 
+    /** Survives reconnects, so relogging mid-raid keeps this raid's marks. */
+    private static String lastDim;
+
     public static void tick(Minecraft mc) {
         if (mc.player == null || mc.level == null) {
             return;
+        }
+
+        // Raids reuse dimension names (husk_woods_1, ...), so entering one from elsewhere starts it fresh.
+        String dim = dimension(mc);
+        if (!dim.equals(lastDim)) {
+            if (lastDim != null && saved.remove(dim) != null) {
+                save();
+            }
+            lastDim = dim;
         }
 
         while (forgetKey.consumeClick()) {
@@ -149,6 +193,12 @@ public class RememberedContainers {
         }
     }
 
+    /** True if this box is a container opened this raid. */
+    static boolean opened(Minecraft mc, AABB box) {
+        List<Saved> list = saved.get(dimension(mc));
+        return list != null && list.stream().anyMatch(s -> s.box().intersects(box.deflate(0.01)));
+    }
+
     public static void draw(Minecraft mc) {
         List<Saved> list = saved.get(dimension(mc));
         if (list == null) {
@@ -158,7 +208,10 @@ public class RememberedContainers {
         Vec3 playerPos = mc.player.position();
         for (Saved s : list) {
             AABB box = s.box();
-            if (box.getCenter().distanceTo(playerPos) <= DRAW_RANGE) {
+            // Loot spawns are random per raid, so only draw a remembered spot while its model is actually there
+            // (and the tier outlines aren't already showing it).
+            if (box.getCenter().distanceTo(playerPos) <= DRAW_RANGE
+                    && CustomContainers.hasModelAt(mc.level, box) && !CustomContainers.outlined(box)) {
                 Gizmos.cuboid(box, GizmoStyle.stroke(COLOR)).setAlwaysOnTop();
             }
         }
@@ -204,7 +257,7 @@ public class RememberedContainers {
         return mc.level.dimension().identifier().toString();
     }
 
-    private static String serverKey(Minecraft mc) {
+    static String serverKey(Minecraft mc) {
         String key;
         if (mc.getSingleplayerServer() != null) {
             key = "singleplayer_" + mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName();

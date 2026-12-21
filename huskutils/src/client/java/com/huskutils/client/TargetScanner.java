@@ -17,7 +17,9 @@ import net.minecraft.world.entity.player.Player;
 
 public class TargetScanner {
     public static final float PLAYER_RANGE = 100.f;
-    public static final float MOB_RANGE = 50.f;
+    public static final float MOB_RANGE = 35.f;
+    /** Players this close glow red, like a mob the bow trajectory hits. */
+    public static final float PLAYER_GLOW_RANGE = 50.f;
     public static final float SWING_SCAN_RANGE = 10.f;
 
     public static LivingEntity swingTarget;
@@ -25,11 +27,13 @@ public class TargetScanner {
     public static final List<AbstractClientPlayer> nearbyPlayers = new ArrayList<>();
     public static final List<LivingEntity> nearbyHostiles = new ArrayList<>();
     public static final Set<LivingEntity> visibleEntities = new HashSet<>();
+    public static final Set<Entity> glowingPlayers = new HashSet<>();
 
     public static void tick(Minecraft client) {
         nearbyPlayers.clear();
         nearbyHostiles.clear();
         visibleEntities.clear();
+        glowingPlayers.clear();
         swingTarget = null;
 
         if (client.player == null || client.level == null) {
@@ -37,10 +41,15 @@ public class TargetScanner {
         }
 
         for (AbstractClientPlayer player : client.level.players()) {
-            if (player == client.player || player.isSpectator() || !player.isAlive()) {
+            // "corpse-<id>" players are the server's lootable dead bodies, not real players.
+            if (player == client.player || player.isSpectator() || !player.isAlive()
+                    || player.getGameProfile().name().startsWith("corpse-")) {
                 continue;
             }
 
+            if (client.player.distanceTo(player) <= PLAYER_GLOW_RANGE) {
+                glowingPlayers.add(player);
+            }
             if (client.player.distanceTo(player) <= PLAYER_RANGE) {
                 nearbyPlayers.add(player);
                 if (client.player.hasLineOfSight(player)) {

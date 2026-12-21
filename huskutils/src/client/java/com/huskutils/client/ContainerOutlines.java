@@ -26,7 +26,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class ContainerOutlines {
     private static final int SCAN_CHUNKS = 4;
     private static final int SCAN_INTERVAL = 10;
-    private static final int COLOR = 0xFFFFAA00;
+    private static final int COLOR = CustomContainers.Tier.GREEN.color;
 
     public static KeyMapping toggleKey;
     private static boolean enabled;
@@ -43,6 +43,7 @@ public class ContainerOutlines {
 
         if (!enabled || mc.player == null || mc.level == null) {
             boxes.clear();
+            CustomContainers.clear();
             return;
         }
         if (++timer < SCAN_INTERVAL) {
@@ -68,6 +69,7 @@ public class ContainerOutlines {
                 }
             }
         }
+        CustomContainers.scan(mc);
     }
 
     private static AABB containerBox(Level level, BlockEntity be) {
@@ -91,6 +93,7 @@ public class ContainerOutlines {
         for (AABB box : boxes) {
             Gizmos.cuboid(box, GizmoStyle.stroke(COLOR)).setAlwaysOnTop();
         }
+        CustomContainers.draw();
 
         Minecraft mc = Minecraft.getInstance();
         if (enabled && mc.player != null && mc.level != null) {

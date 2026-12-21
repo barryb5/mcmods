@@ -39,8 +39,19 @@ public class HuskUtilsClient implements ClientModInitializer {
 		UseBlockCallback.EVENT.register(RememberedContainers::onUseBlock);
 		UseEntityCallback.EVENT.register(RememberedContainers::onUseEntity);
 		ScreenEvents.AFTER_INIT.register(RememberedContainers::onScreenOpened);
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> RememberedContainers.load(mc));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> RememberedContainers.unload());
+		UseBlockCallback.EVENT.register(CustomContainers::onUseBlock);
+		UseEntityCallback.EVENT.register(CustomContainers::onUseEntity);
+		ScreenEvents.AFTER_INIT.register(CustomContainers::onScreenOpened);
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
+			RememberedContainers.load(mc);
+			CustomContainers.load(mc);
+			LootMap.load(mc);
+		});
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
+			RememberedContainers.unload();
+			CustomContainers.unload();
+			LootMap.unload();
+		});
 		LevelRenderEvents.END_EXTRACTION.register(ContainerOutlines::draw);
 	}
 }
