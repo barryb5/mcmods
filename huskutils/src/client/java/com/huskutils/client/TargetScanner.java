@@ -18,7 +18,6 @@ import net.minecraft.world.entity.player.Player;
 public class TargetScanner {
     public static final float PLAYER_RANGE = 100.f;
     public static final float MOB_RANGE = 35.f;
-    /** Players this close glow red, like a mob the bow trajectory hits. */
     public static final float PLAYER_GLOW_RANGE = 50.f;
     public static final float SWING_SCAN_RANGE = 10.f;
 
@@ -41,7 +40,7 @@ public class TargetScanner {
         }
 
         for (AbstractClientPlayer player : client.level.players()) {
-            // "corpse-<id>" players are the server's lootable dead bodies, not real players.
+            // "corpse-<id>" players are lootable bodies.
             if (player == client.player || player.isSpectator() || !player.isAlive()
                     || player.getGameProfile().name().startsWith("corpse-")) {
                 continue;

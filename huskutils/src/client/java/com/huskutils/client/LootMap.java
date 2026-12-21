@@ -25,26 +25,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Records where purple/gold loot has been seen, per server and map (raid instances of the same map,
- * like husk_woods_1..5, are merged), in config/huskutils/loot_map/&lt;server&gt;.json, so spawn spots can be mapped.
- *
- * Also lets barrier-based containers be outlined beyond the server's entity tracking range: barrier
- * blocks arrive with the chunk, so a mapped spot whose barriers are present can be shown before its
- * model entity is sent. That's only trusted while barriers have never been seen without their model
- * up close; one such sighting turns the far outlines off for the server.
- *
- * Minecart chests are vanilla entities with no barrier, but they appear to be fixed map props, so a
- * mapped one is outlined at any range until it is once found missing up close.
- */
+// Maps purple/gold spawn spots; barriers arrive with chunks, so mapped spots can be outlined before their model is sent.
 public class LootMap {
     private static final Logger LOGGER = LoggerFactory.getLogger("huskutils");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Type FILE_TYPE = new TypeToken<Data>() {}.getType();
 
-    /** Within this distance the server always sends furniture entities, so a missing model really is missing. */
+    // The server always sends furniture entities within this range.
     private static final double TRUSTED_RANGE = 24.0;
-    /** How long to be near a spot before calling it empty, since models can arrive after the chunk. */
+    // Models can arrive after the chunk.
     private static final long NEAR_CONFIRM_MS = 3000;
     private static final long SAVE_INTERVAL_MS = 30_000;
 
@@ -55,10 +44,10 @@ public class LootMap {
         double x, y, z;
         double minX, minY, minZ, maxX, maxY, maxZ;
         boolean barrier;
-        int seen;          // separate times the model was sent to the client here
-        int missing;       // up-close checks with no model here
-        int barrierNoModel; // up-close checks with barriers but no model
-        double firstSeenDistance = -1; // closest "first appeared" distance, to estimate tracking range
+        int seen;
+        int missing;
+        int barrierNoModel;
+        double firstSeenDistance = -1; // estimates the server's tracking range
         long firstSeen, lastSeen;
 
         AABB box() {
@@ -67,7 +56,7 @@ public class LootMap {
     }
 
     static class Data {
-        /** dimension -> "x, y, z" of the model -> spot (the model can change, e.g. a safe once unlocked) */
+        // map -> "x, y, z" -> spot
         Map<String, Map<String, Spot>> spots = new LinkedHashMap<>();
         boolean barriersUnreliable;
         double maxFirstSeenDistance;
@@ -77,11 +66,10 @@ public class LootMap {
     private static Path file;
     private static boolean dirty;
     private static long lastSave;
-    /** Entity ids already counted this connection, so a sighting is counted once per spawn. */
+    // Count each spawn once.
     private static final Set<Integer> counted = new HashSet<>();
     private static final Set<String> presentThisScan = new HashSet<>();
 
-    /** A purple/gold model entity the client currently has. */
     static void observe(Minecraft mc, Entity e, String model, String name, CustomContainers.Tier tier, AABB box, boolean barrier) {
         String dim = dimension(mc);
         Vec3 p = e.position();
@@ -125,15 +113,11 @@ public class LootMap {
         dirty = true;
     }
 
-    /**
-     * After a scan: checks mapped spots with no model, and outlines far barrier spots that look spawned.
-     * {@code outline} receives each far spot's box and tier.
-     */
     static void afterScan(Minecraft mc, BiConsumer<AABB, CustomContainers.Tier> outline) {
         String dim = dimension(mc);
         String instance = mc.level.dimension().identifier().toString();
         if (!instance.equals(lastDim)) {
-            // New raid: models get new entity ids and spots can be re-checked.
+            // New raid: new entity ids, spots re-checked.
             lastDim = instance;
             checked.clear();
             nearSince.clear();
@@ -154,7 +138,7 @@ public class LootMap {
                 boolean barriers = s.barrier && hasBarrier(mc, s.box());
                 double d = me.distanceTo(new Vec3(s.x, s.y, s.z));
                 if (d <= TRUSTED_RANGE) {
-                    // Close enough, for long enough, that the model would have been sent: nothing spawned here.
+                    // The model would have been sent by now, so nothing spawned here.
                     long since = nearSince.computeIfAbsent(s, k -> System.currentTimeMillis());
                     if (System.currentTimeMillis() - since >= NEAR_CONFIRM_MS && checkOnce(s)) {
                         s.missing++;
@@ -183,7 +167,6 @@ public class LootMap {
         }
     }
 
-    // Count a missing spot once per raid, not every scan while standing there.
     private static final Set<Spot> checked = new HashSet<>();
     private static final Map<Spot, Long> nearSince = new java.util.HashMap<>();
     private static String lastDim;
@@ -202,10 +185,7 @@ public class LootMap {
         return false;
     }
 
-    /**
-     * The map, not the raid instance: husk_woods_1..5 are copies of The Woods, so they share one list of
-     * spots, while other maps (husk_woods-christmas_N, the Nether...) each keep their own.
-     */
+    // Raid copies (husk_woods_1..5) share one map's spots.
     private static String dimension(Minecraft mc) {
         return mapOf(mc.level.dimension().identifier().toString());
     }

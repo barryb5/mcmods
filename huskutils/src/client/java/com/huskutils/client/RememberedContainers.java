@@ -49,7 +49,6 @@ public class RememberedContainers {
     private static final long OPEN_WINDOW_MS = 1500;
     private static final double DRAW_RANGE = 128.0;
     private static final double FORGET_REACH = 8.0;
-    /** Containers opened this raid are drawn in this colour instead of their tier colour. */
     static final int COLOR = 0xFF55FFFF;
 
     private record Saved(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, boolean block) {
@@ -69,7 +68,6 @@ public class RememberedContainers {
     private static Saved pending;
     private static long pendingTime;
 
-    // What was last right-clicked, for logging which blocks/entities open container screens.
     private static String lastUsed;
     private static long lastUsedTime;
 
@@ -139,7 +137,7 @@ public class RememberedContainers {
         pending = null;
     }
 
-    /** Survives reconnects, so relogging mid-raid keeps this raid's marks. */
+    // Kept across reconnects so relogging mid-raid keeps this raid's marks.
     private static String lastDim;
 
     public static void tick(Minecraft mc) {
@@ -147,7 +145,7 @@ public class RememberedContainers {
             return;
         }
 
-        // Raids reuse dimension names (husk_woods_1, ...), so entering one from elsewhere starts it fresh.
+        // Raids reuse dimension names, so entering one starts it fresh.
         String dim = dimension(mc);
         if (!dim.equals(lastDim)) {
             if (lastDim != null && saved.remove(dim) != null) {
@@ -193,7 +191,6 @@ public class RememberedContainers {
         }
     }
 
-    /** True if this box is a container opened this raid. */
     static boolean opened(Minecraft mc, AABB box) {
         List<Saved> list = saved.get(dimension(mc));
         return list != null && list.stream().anyMatch(s -> s.box().intersects(box.deflate(0.01)));
@@ -208,8 +205,7 @@ public class RememberedContainers {
         Vec3 playerPos = mc.player.position();
         for (Saved s : list) {
             AABB box = s.box();
-            // Loot spawns are random per raid, so only draw a remembered spot while its model is actually there
-            // (and the tier outlines aren't already showing it).
+            // Spawns are random per raid, so only draw while the model is there.
             if (box.getCenter().distanceTo(playerPos) <= DRAW_RANGE
                     && CustomContainers.hasModelAt(mc.level, box) && !CustomContainers.outlined(box)) {
                 Gizmos.cuboid(box, GizmoStyle.stroke(COLOR)).setAlwaysOnTop();

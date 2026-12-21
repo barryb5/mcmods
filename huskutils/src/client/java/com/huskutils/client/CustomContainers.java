@@ -47,23 +47,18 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Server-side "furniture" loot containers: an invisible hitbox (barrier block or interaction entity)
- * plus a display entity (or armor stand) carrying the model. When a loot screen opens from such a
- * hitbox, the nearest model is learned; every model with a learned look is then outlined.
- */
+// Furniture loot is an invisible hitbox plus a display model; models learned from opened loot screens get outlined.
 public class CustomContainers {
     private static final Logger LOGGER = LoggerFactory.getLogger("huskutils");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Type FILE_TYPE = new TypeToken<Set<String>>() {}.getType();
 
-    // Loot screens read like "Supply Crate Unsearched 1 free" / "... Searching 40% ..." / "... Searched ..." / "... Empty ...".
+    // e.g. "Supply Crate Unsearched 1 free"
     private static final Pattern LOOT_TITLE = Pattern.compile("(Unsearched|Searching|Searched|Empty).*\\d+ free");
     private static final long CLICK_WINDOW_MS = 1500;
     private static final double MODEL_SEARCH = 2.5;
     private static final double SCAN_RANGE = 64.0;
 
-    /** Loot tiers by outline colour. Purple and gold are drawn at any distance the client has the entity loaded. */
     enum Tier {
         PURPLE(0xFFFF55FF, true),
         GOLD(0xFFFFC21A, true),
@@ -81,7 +76,7 @@ public class CustomContainers {
 
     private record Kind(String name, Tier tier) {}
 
-    // Nexo item models on the server's resource pack. Models not listed here are green once learned.
+    // Unlisted models are green once learned.
     private static final Map<String, Kind> MODELS = Map.ofEntries(
             Map.entry("nexo:techno_backpack", new Kind("Duffel Bag", Tier.PURPLE)),
             Map.entry("nexo:techno_computer_parts", new Kind("Computer Parts", Tier.PURPLE)),
@@ -128,7 +123,7 @@ public class CustomContainers {
 
     public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand, Entity entity, EntityHitResult hit) {
         if (level.isClientSide()) {
-            // An interaction riding a display is an NPC (e.g. the goblin trader), not furniture.
+            // An interaction riding a display is an NPC, not furniture.
             setClick(entity instanceof Interaction && entity.getVehicle() == null ? entity.getBoundingBox().getCenter() : null);
         }
         return InteractionResult.PASS;
@@ -171,14 +166,11 @@ public class CustomContainers {
         }
     }
 
-    /** Called from ContainerOutlines' scan while outlines are on. */
     static void scan(Minecraft mc) {
         boxes.clear();
         Vec3 me = mc.player.position();
-        // Every entity the client has loaded, so purple/gold reach as far as the server sends entities.
         for (Entity e : mc.level.entitiesForRendering()) {
             if (e instanceof MinecartChest) {
-                // Vanilla minecart chests: outlined gold and mapped so their spots show beyond entity range.
                 add(e.getBoundingBox(), Tier.GOLD);
                 LootMap.observe(mc, e, MINECART_MODEL, "Minecart Chest", Tier.GOLD, e.getBoundingBox(), false);
                 continue;
@@ -195,7 +187,7 @@ public class CustomContainers {
                 LootMap.observe(mc, e, model == null ? signature(e) : model, kind.name(), kind.tier(), box, isBarrierBox(mc.level, box));
             }
         }
-        // Barrier-based purple/gold spots beyond the server's entity range.
+        // Mapped spots beyond the server's entity range.
         LootMap.afterScan(mc, CustomContainers::add);
     }
 
@@ -206,12 +198,10 @@ public class CustomContainers {
         }
     }
 
-    /** True if a live model entity sits in or right next to this box. */
     static boolean hasModelAt(Level level, AABB box) {
         return !level.getEntities((Entity) null, box.inflate(1.0), e -> signature(e) != null).isEmpty();
     }
 
-    /** True if this box is already outlined by this scan. */
     static boolean outlined(AABB box) {
         return boxes.stream().anyMatch(o -> o.box().intersects(box.deflate(0.01)));
     }
@@ -226,9 +216,8 @@ public class CustomContainers {
         return false;
     }
 
-    /** The kind of loot container an entity is, or null if it isn't one. */
     private static Kind kind(Entity e) {
-        // Dead players are left as fake player entities named "corpse-<id>".
+        // Dead bodies are fake players named "corpse-<id>".
         if (e instanceof Player p && p != Minecraft.getInstance().player) {
             return p.getGameProfile().name().startsWith("corpse-") ? PLAYER_CORPSE : null;
         }
@@ -262,7 +251,6 @@ public class CustomContainers {
         boxes.clear();
     }
 
-    /** The clickable hitbox belonging to a model: its interaction entity, else adjacent barriers, else its block. */
     private static AABB hitbox(Level level, Entity model) {
         Vec3 p = model.position();
         List<Entity> interactions = level.getEntities((Entity) null, new AABB(p, p).inflate(1.5),
@@ -282,7 +270,6 @@ public class CustomContainers {
         return box != null ? box : new AABB(base);
     }
 
-    /** What a model looks like, independent of where it is. Null for entities that can't be furniture models. */
     private static String signature(Entity e) {
         if (e instanceof Display.ItemDisplay d) {
             return item("item_display", d.getSlot(0).get());
@@ -315,7 +302,7 @@ public class CustomContainers {
         return sb.toString();
     }
 
-    /** Drops the invisible formatting characters servers wrap title segments in. */
+    // Servers wrap title segments in invisible formatting characters.
     private static String clean(String s) {
         return s.replaceAll("[\\p{Cf}\\p{Co}\\p{Cn}�]", " ").replaceAll("\\s+", " ").trim();
     }
