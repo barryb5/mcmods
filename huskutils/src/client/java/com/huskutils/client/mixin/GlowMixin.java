@@ -15,7 +15,7 @@ import net.minecraft.world.entity.Entity;
 public class GlowMixin {
     @Inject(method = "shouldEntityAppearGlowing", at = @At("HEAD"), cancellable = true)
     private void huskutils$glowTarget(Entity entity, CallbackInfoReturnable<Boolean> cir) {
-        if (entity == TrajectoryRenderer.glowTarget || TargetScanner.glowingPlayers.contains(entity)) {
+        if (entity == TrajectoryRenderer.glowTarget || TargetScanner.glowingPlayers.contains(entity) || TrajectoryRenderer.arrowTargets.contains(entity)) {
             cir.setReturnValue(true);
         }
     }

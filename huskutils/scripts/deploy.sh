@@ -28,7 +28,7 @@ jar="$(ls -t build/libs/*.jar 2>/dev/null | grep -v -- '-sources\.jar$' | head -
 
 # --- Resolve instance folder ---------------------------------------------------
 # The Modrinth App's display name can differ from its folder name, so look it up
-# in the app's database ("Mod Testing" lives in profiles/"Fabric 26.3").
+# in the app's database.
 folder="$(sqlite3 -readonly "$MODRINTH_DIR/app.db" \
 	"select path from instances where name = '${INSTANCE_NAME//\'/\'\'}' limit 1" 2>/dev/null || true)"
 [[ -n "$folder" ]] || folder="$INSTANCE_NAME"   # fall back to folder name
@@ -44,9 +44,15 @@ echo "Deployed $(basename "$jar") -> $mods_dir"
 if ! ls "$mods_dir" | grep -qi 'fabric-api'; then
 	fapi_version="$(grep '^fabric_api_version=' gradle.properties | cut -d= -f2)"
 	fapi_jar="fabric-api-${fapi_version}.jar"
-	echo "Fabric API missing; downloading $fapi_jar"
-	curl -fsSL -o "$mods_dir/$fapi_jar" \
-		"https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${fapi_version}/${fapi_jar}"
+	cached="$(find "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2" -name "$fapi_jar" 2>/dev/null | head -n1 || true)"
+	if [[ -n "$cached" ]]; then
+		echo "Fabric API missing; copying $fapi_jar from the Gradle cache"
+		cp "$cached" "$mods_dir/"
+	else
+		echo "Fabric API missing; downloading $fapi_jar"
+		curl -fsSL -o "$mods_dir/$fapi_jar" \
+			"https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${fapi_version}/${fapi_jar}"
+	fi
 fi
 
 if pgrep -f "$folder" >/dev/null 2>&1; then

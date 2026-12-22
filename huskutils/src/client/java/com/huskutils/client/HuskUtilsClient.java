@@ -27,6 +27,7 @@ public class HuskUtilsClient implements ClientModInitializer {
 		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, SwingRangeCrosshair::new);
 
 		LevelRenderEvents.END_EXTRACTION.register(TrajectoryRenderer::draw);
+		LevelRenderEvents.END_EXTRACTION.register(TrajectoryRenderer::drawArrows);
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("huskutils", "main"));
 		ContainerOutlines.toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.huskutils.container_outlines", InputConstants.KEY_O, category));

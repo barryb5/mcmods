@@ -18,7 +18,11 @@ public class GlowEntityMixin {
         if ((Object) this == TrajectoryRenderer.glowTarget && (Object) this instanceof Player) {
             // Green to stand out from the red proximity glow.
             cir.setReturnValue(0x55FF55);
-        } else if ((Object) this == TrajectoryRenderer.glowTarget || TargetScanner.glowingPlayers.contains((Object) this)) {
+        } else if ((Object) this == TrajectoryRenderer.glowTarget) {
+            cir.setReturnValue(0xFF5555);
+        } else if (TrajectoryRenderer.arrowTargets.contains((Object) this)) {
+            cir.setReturnValue(0xFFAA00);
+        } else if (TargetScanner.glowingPlayers.contains((Object) this)) {
             cir.setReturnValue(0xFF5555);
         }
     }
